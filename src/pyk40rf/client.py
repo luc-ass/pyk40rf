@@ -30,6 +30,7 @@ from .exceptions import (
     K40ConnectionError,
     K40Error,
     K40ForbiddenError,
+    K40InactiveError,
     K40NotFoundError,
     K40ProximityError,
     K40ResponseError,
@@ -205,6 +206,7 @@ class K40Client:
         Raises:
             K40NotFoundError: the installation does not have this resource.
             K40ForbiddenError: the gateway will not serve this resource.
+            K40InactiveError: the resource is switched off at the moment.
             K40AuthError: the token is missing or no longer accepted.
             K40ConnectionError: the gateway was unreachable.
         """
@@ -242,6 +244,10 @@ class K40Client:
                     raise K40AuthError(
                         f"{path}: gateway rejected the token (HTTP 401{await _detail(response)})"
                     )
+                if response.status == 409:
+                    raise K40InactiveError(
+                        f"{path} is inactive (HTTP 409{await _detail(response)})"
+                    )
                 if response.status >= 400:
                     raise K40ResponseError(
                         f"{path} failed with HTTP {response.status}{await _detail(response)}"
@@ -262,7 +268,7 @@ class K40Client:
         Concurrency is capped (see ``concurrency``) because a full poll is
         dozens of requests against a small embedded device.
 
-        A resource that is missing, refused, or answered with something no
+        A resource that is missing, refused, switched off, or answered with something no
         client can read is left out of the result; a failure of the
         conversation itself -- the connection, the token -- propagates, because
         it says nothing about one path and everything about all of them.
@@ -280,7 +286,7 @@ class K40Client:
 
         resources: dict[str, Resource] = {}
         for path, result in zip(paths, results, strict=True):
-            if isinstance(result, (K40NotFoundError, K40ForbiddenError)):
+            if isinstance(result, (K40NotFoundError, K40ForbiddenError, K40InactiveError)):
                 _LOGGER.debug("%s is not available on this installation: %s", path, result)
                 continue
             if isinstance(result, K40UnreadableError):
@@ -298,12 +304,14 @@ class K40Client:
 
         A refusal counts as absent: the gateway answers 403 for resources it
         will not serve at all, and for our purposes that is the same as not
-        having them.
+        having them. An inactive one (409) is there, merely switched off.
         """
         try:
             await self.async_get_raw(path)
         except (K40NotFoundError, K40ForbiddenError):
             return False
+        except K40InactiveError:
+            return True
         except K40Error:
             raise
         return True
