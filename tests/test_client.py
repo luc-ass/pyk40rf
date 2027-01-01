@@ -12,6 +12,7 @@ from pyk40rf import (
     K40Client,
     K40ConnectionError,
     K40ForbiddenError,
+    K40InactiveError,
     K40NotFoundError,
     K40ProximityError,
     K40ResponseError,
@@ -522,6 +523,46 @@ class TestForbiddenResources:
         gateway.route("/a", status=401, payload={})
         with pytest.raises(K40AuthError):
             await client.async_get_many(["/a"])
+
+
+class TestInactiveResources:
+    """409 is how the gateway says "switched off", reported from two sites."""
+
+    PATH = "/system/variableTariff/dhw/currentOpmode"
+
+    async def test_an_inactive_resource_has_its_own_error(
+        self, gateway: FakeGateway, client: K40Client
+    ) -> None:
+        gateway.route(self.PATH, status=409, payload={})
+        with pytest.raises(K40InactiveError):
+            await client.async_get(self.PATH)
+
+    async def test_an_inactive_resource_is_skipped_in_a_batch(
+        self, gateway: FakeGateway, client: K40Client
+    ) -> None:
+        """A paused tariff kept the whole integration from starting."""
+        gateway.route(
+            "/heatSources/returnTemperature", payload=load("heatSources_returnTemperature")
+        )
+        gateway.route(self.PATH, status=409, payload={})
+
+        resources = await client.async_get_many(["/heatSources/returnTemperature", self.PATH])
+
+        assert set(resources) == {"/heatSources/returnTemperature"}
+
+    async def test_a_server_error_still_sinks_a_batch(
+        self, gateway: FakeGateway, client: K40Client
+    ) -> None:
+        """Only 409 is about one resource; a 500 may be about the gateway."""
+        gateway.route(self.PATH, status=500, payload={})
+        with pytest.raises(K40ResponseError):
+            await client.async_get_many([self.PATH])
+
+    async def test_an_inactive_resource_counts_as_present_when_probing(
+        self, gateway: FakeGateway, client: K40Client
+    ) -> None:
+        gateway.route(self.PATH, status=409, payload={})
+        assert await client.async_probe(self.PATH)
 
 
 @pytest.mark.parametrize("status", [400, 401, 403])

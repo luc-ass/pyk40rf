@@ -202,11 +202,12 @@ stale by an hour; re-localize if you know the installation's timezone.
 | `K40ProximityError` | `412` -- press the buttons, and be on the same subnet |
 | `K40AuthError` | credentials or token rejected (`400`/`401`/`403`) |
 | `K40NotFoundError` | `404` -- this installation does not have that resource |
+| `K40InactiveError` | `409` -- the resource exists but is switched off, e.g. a paused variable tariff |
 | `K40ConnectionError` | the gateway was unreachable |
 | `K40ResponseError` | the gateway answered with something unparseable |
 
 All of them derive from `K40Error`; `K40ProximityError` is a subclass of
-`K40AuthError`.
+`K40AuthError`, `K40InactiveError` one of `K40ResponseError`.
 
 ## Development
 

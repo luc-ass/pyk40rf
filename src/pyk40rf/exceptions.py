@@ -7,6 +7,7 @@ __all__ = [
     "K40ConnectionError",
     "K40Error",
     "K40ForbiddenError",
+    "K40InactiveError",
     "K40NotFoundError",
     "K40ProximityError",
     "K40ResponseError",
@@ -57,6 +58,16 @@ class K40NotFoundError(K40Error):
 
 class K40ResponseError(K40Error):
     """The gateway answered with something this client cannot interpret."""
+
+
+class K40InactiveError(K40ResponseError):
+    """The resource exists, but not in the current configuration (HTTP 409).
+
+    Seen on ``/system/variableTariff/*``: with the variable tariff switched
+    off, or paused for hot water alone, the gateway answers 409 for the values
+    that have no meaning in that state. Like a 404 it says something about one
+    path only, so a batch read skips it.
+    """
 
 
 class K40UnreadableError(K40ResponseError):
