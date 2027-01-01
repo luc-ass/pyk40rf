@@ -8,7 +8,7 @@ From firmware `15.00.01` the gateway serves a token-authenticated REST API on
 the local network. This library speaks it.
 
 > [!WARNING]
-> **Beta — version 0.1.7.**
+> **Beta — version 0.1.8.**
 >
 > Verified against three gateways and three heating systems, all air-to-water
 > heat pumps — two Bosch, one Buderus, one of them with a second, mixed
